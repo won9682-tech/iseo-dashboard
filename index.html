@@ -463,6 +463,29 @@ html[data-theme="night"] .tl-ico{background:rgba(255,255,255,.07)}
 .export-row{display:flex; flex-wrap:wrap; gap:.45rem}
 .drawer-note{font-size:.8rem; color:var(--muted); font-weight:600; margin-top:.45rem}
 
+/* ---------- cloud sync chip & sync modal ---------- */
+.sync-chip .pill-ico{display:inline-flex; align-items:center; font-size:1rem}
+.sync-chip .sync-dot{display:inline-block; width:.62rem; height:.62rem; border-radius:50%; background:var(--live); box-shadow:0 0 0 .2rem rgba(79,195,161,.22)}
+.sync-chip.live{border-color:rgba(79,195,161,.5); color:var(--live)}
+html[data-theme="night"] .sync-chip.live{border-color:rgba(111,207,174,.42); color:var(--live)}
+.sync-chip.warn{border-color:rgba(245,174,90,.55); color:var(--cache)}
+.sync-status-box{display:flex; align-items:center; gap:.7rem; padding:.8rem .95rem; border-radius:1.15rem; background:rgba(120,110,150,.08); border:1px solid var(--line); font-size:.97rem; font-weight:700; color:var(--ink2); line-height:1.4}
+html[data-theme="night"] .sync-status-box{background:rgba(255,255,255,.045)}
+.sync-status-box .s-ico{font-size:1.1rem; line-height:1; display:inline-flex; align-items:center}
+.sync-status-box b{color:var(--ink); font-weight:800}
+.sync-status-box .s-sub{display:block; font-size:.83rem; font-weight:600; color:var(--muted); margin-top:.1rem}
+.sync-config textarea{font-family:ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size:.86rem; font-weight:600; min-height:8.8rem; line-height:1.45}
+.sync-note{margin-top:0}
+/* ---------- next-feeding alarm toggle ---------- */
+.next-last-row{display:flex; align-items:center; gap:.55rem}
+.next-last-row .next-last{flex:1; min-width:0}
+.alarm-btn{flex:0 0 auto; height:2.35rem; padding:0 .78rem; border-radius:99rem; border:1px solid var(--field-brd); background:var(--field); color:var(--muted); font:inherit; font-size:.82rem; font-weight:800; letter-spacing:-.01em; cursor:pointer; white-space:nowrap; box-shadow:var(--soft-shadow); display:inline-flex; align-items:center; gap:.25rem; transition:transform .12s ease, background .2s ease, color .2s ease}
+.alarm-btn:active{transform:scale(.95)}
+.alarm-btn.on{color:#fff; border-color:transparent; background:linear-gradient(135deg,#ffb26a,#f08c69); box-shadow:0 .25rem .7rem rgba(238,120,100,.26)}
+html[data-theme="night"] .alarm-btn.on{background:linear-gradient(135deg,#9a6a52,#8a5a5c); box-shadow:none}
+.next-card.alarm-ring{animation:alarmGlow 1.5s ease-in-out 2}
+@keyframes alarmGlow{0%,100%{box-shadow:var(--shadow)}50%{box-shadow:0 0 0 .32rem rgba(239,135,99,.36), 0 .85rem 2.1rem rgba(238,120,100,.28)}}
+
 /* ---------- portrait / narrow fallback ---------- */
 @media (max-aspect-ratio: 11/10){
   html{font-size:calc(100vw / 32)}
@@ -511,6 +534,7 @@ html[data-theme="night"] .tl-ico{background:rgba(255,255,255,.07)}
           <div class="hero-top">
             <div class="date-line"><span id="dateText">2027년 1월 1일</span><span id="weekdayText" class="weekday">금요일</span></div>
             <div class="hero-actions">
+              <button class="pill-btn sync-chip" id="syncBtn" type="button" aria-label="실시간 동기화 설정 · 이 기기만" title="이 기기에만 저장 중 · 탭해서 실시간 연동 설정"><span class="pill-ico" id="syncIco">☁️</span><span id="syncTxt">이 기기만</span></button>
               <button class="pill-btn" id="fsBtn" aria-label="전체화면 전환"><span class="pill-ico" id="fsIco"><svg viewBox="0 0 24 24" width="1.05em" height="1.05em" aria-hidden="true"><path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg></span><span id="fsTxt">전체화면</span></button>
               <button class="pill-btn" id="themeBtn" aria-label="밤 모드 전환"><span class="pill-ico" id="themeIco">🌙</span><span id="themeTxt">밤 모드</span></button>
             </div>
@@ -559,7 +583,10 @@ html[data-theme="night"] .tl-ico{background:rgba(255,255,255,.07)}
               <div class="next-sub" id="nextSub">수유를 기록하면 다음 수유 시각을 알려 드려요</div>
             </div>
             <div class="next-bar-wrap"><div class="next-bar"><div class="next-bar-fill" id="nextBarFill"></div></div></div>
-            <div class="next-last" id="nextLast">마지막 수유 · 기록 없음</div>
+            <div class="next-last-row">
+              <div class="next-last" id="nextLast">마지막 수유 · 기록 없음</div>
+              <button class="alarm-btn" id="alarmBtn" type="button" aria-pressed="false" aria-label="수유 알림음 켜기" title="탭하면 다음 수유 시각에 부드러운 알림음으로 알려 드려요">🔕 끔</button>
+            </div>
           </section>
         </div>
 
@@ -928,6 +955,14 @@ function numVal(sel){ const el = typeof sel === 'string' ? $(sel) : sel; if(!el)
 /* ---------------- state ---------------- */
 const STORAGE_KEY = 'iseo-dashboard-v1';
 const FEED_TYPES = { formula:1, expressed_feed:1, breast_feed:1 };
+/* Firebase 프로젝트를 이 파일에 바로 연결하고 싶으면 아래 DEFAULT_FIREBASE_CONFIG 값을 채우세요.
+   비워 두면 앱의 ☁️ 연동 설정 모달에서 붙여넣은 firebaseConfig 를 localStorage에 저장해 씁니다.
+   설정값이 없으면 외부 SDK를 전혀 불러오지 않고 100% 기기 내 저장으로만 동작합니다. */
+const DEFAULT_FIREBASE_CONFIG = null;
+const SYNC_STORAGE_KEY = 'iseo-dashboard-sync-v1';
+const SYNC_BOOK_PREFIX = 'iseo-dashboard-sync-book:';
+const ALARM_STORAGE_KEY = 'iseo-dashboard-alarm-v1';
+const SYNC_COLLS = [ ['logs', 'log'], ['events', 'ev'], ['memos', 'memo'] ];
 let state;
 
 function defaultState(){
@@ -959,9 +994,13 @@ function loadState(){
   return s;
 }
 let saveWarned = false;
-function save(){
+function saveRaw(){
   try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); }
   catch(e){ if(!saveWarned){ saveWarned = true; toast('저장 공간이 부족해 기록을 저장하지 못했어요', { icon: '⚠️' }); } }
+}
+function save(){
+  saveRaw();
+  try { syncLocalChanged(); } catch(e){}
 }
 
 /* ---------------- records ---------------- */
@@ -1048,6 +1087,883 @@ function getLastFeedRecord(){
   }
   return best;
 }
+
+/* ============================================================
+   cloud sync — Firebase Firestore (optional, loaded on demand)
+   families/{sha256(familyCode)}/logs|events|memos/{id}
+   families/{sha256(familyCode)}/meta/state  (타이머 · 수유텀)
+   ============================================================ */
+const sync = {
+  active: false, starting: false, gen: 0,
+  status: 'off',            // off | connecting | online | offline
+  db: null, fb: null, appName: '',
+  hash: '', roomCode: '',
+  unsubs: [], book: null, bookKey: '',
+  dirty: {}, dirtyMeta: false,
+  pushTimer: null, pushing: false,
+  lastSyncAt: 0, lastError: '', lastNotice: '',
+  sdkPromise: null, connectTimer: null
+};
+
+function loadSyncSettings(){
+  try { const raw = localStorage.getItem(SYNC_STORAGE_KEY); if(raw){ const s = JSON.parse(raw); if(s && typeof s === 'object') return s; } } catch(e){}
+  return {};
+}
+function writeSyncSettings(s){
+  try {
+    if(s && (s.roomCode || s.config)) localStorage.setItem(SYNC_STORAGE_KEY, JSON.stringify(s));
+    else localStorage.removeItem(SYNC_STORAGE_KEY);
+  } catch(e){}
+}
+function normalizeRoomCode(code){ return String(code == null ? '' : code).trim().replace(/\s+/g, ' '); }
+function normalizeConfigObject(obj){
+  if(!obj || typeof obj !== 'object' || Array.isArray(obj)) return null;
+  const out = {};
+  const keys = ['apiKey','authDomain','projectId','storageBucket','messagingSenderId','appId','measurementId','databaseURL'];
+  for(const k of keys){ if(typeof obj[k] === 'string' && obj[k].trim()) out[k] = obj[k].trim(); }
+  if(!out.apiKey || !out.projectId) return null;
+  return out;
+}
+function effectiveFirebaseConfig(){
+  const s = loadSyncSettings();
+  return normalizeConfigObject(s.config) || normalizeConfigObject(DEFAULT_FIREBASE_CONFIG);
+}
+function effectiveRoomCode(){
+  const s = loadSyncSettings();
+  const c = normalizeRoomCode(s.roomCode);
+  return c.length >= 4 ? c : '';
+}
+
+/* ---- firebaseConfig text → object (accepts JSON and JS object literal) ---- */
+function stripJsComments(src){
+  let out = '', i = 0;
+  const n = src.length;
+  while(i < n){
+    const c = src[i], d = src[i + 1];
+    if(c === '"' || c === "'" || c === '`'){
+      let j = i + 1;
+      while(j < n){ if(src[j] === '\\'){ j += 2; continue; } if(src[j] === c){ j++; break; } j++; }
+      out += src.slice(i, j); i = j; continue;
+    }
+    if(c === '/' && d === '/'){ while(i < n && src[i] !== '\n') i++; continue; }
+    if(c === '/' && d === '*'){ i += 2; while(i < n && !(src[i] === '*' && src[i + 1] === '/')) i++; i += 2; continue; }
+    out += c; i++;
+  }
+  return out;
+}
+function jsObjectToJson(src){
+  let out = '', i = 0;
+  const n = src.length;
+  while(i < n){
+    const c = src[i];
+    if(c === '"'){
+      let j = i + 1;
+      while(j < n){ if(src[j] === '\\'){ j += 2; continue; } if(src[j] === '"'){ j++; break; } j++; }
+      out += src.slice(i, j); i = j; continue;
+    }
+    if(c === "'"){
+      let j = i + 1, val = '';
+      while(j < n){
+        if(src[j] === '\\'){
+          const nx = src[j + 1];
+          if(nx === "'") val += "'";
+          else val += src.slice(j, j + 2);
+          j += 2; continue;
+        }
+        if(src[j] === "'"){ j++; break; }
+        if(src[j] === '"'){ val += '\\"'; j++; continue; }
+        val += src[j]; j++;
+      }
+      out += '"' + val + '"'; i = j; continue;
+    }
+    if(/[A-Za-z_$]/.test(c)){
+      let j = i;
+      while(j < n && /[A-Za-z0-9_$]/.test(src[j])) j++;
+      const word = src.slice(i, j);
+      let k = j; while(k < n && /\s/.test(src[k])) k++;
+      if(src[k] === ':') out += '"' + word + '"';
+      else out += word;
+      i = j; continue;
+    }
+    out += c; i++;
+  }
+  return out.replace(/,\s*([}\]])/g, '$1');
+}
+function parseFirebaseConfigText(text){
+  if(text && typeof text === 'object'){
+    const c = normalizeConfigObject(text);
+    return c ? { ok: true, config: c } : { ok: false, error: 'apiKey 와 projectId 가 들어 있는지 확인해 주세요' };
+  }
+  const rawIn = String(text == null ? '' : text).trim();
+  if(!rawIn) return { ok: false, error: 'Firebase 설정값을 붙여넣어 주세요' };
+  if(rawIn.length > 8000) return { ok: false, error: 'Firebase 설정값이 너무 길어요' };
+  const stripped = stripJsComments(rawIn);
+  const start = stripped.indexOf('{'), end = stripped.lastIndexOf('}');
+  if(start < 0 || end <= start) return { ok: false, error: '{ … } 형태의 firebaseConfig 를 붙여넣어 주세요' };
+  const body = stripped.slice(start, end + 1);
+  let obj = null;
+  try { obj = JSON.parse(body); } catch(e){ obj = null; }
+  if(!obj){ try { obj = JSON.parse(jsObjectToJson(body)); } catch(e){ obj = null; } }
+  if(!obj){ try { obj = (new Function('"use strict"; return (' + body + ');'))(); } catch(e){ obj = null; } }
+  const cfg = normalizeConfigObject(obj);
+  if(!cfg) return { ok: false, error: 'apiKey 와 projectId 가 들어 있는지 확인해 주세요' };
+  return { ok: true, config: cfg };
+}
+
+/* ---- family code → sha-256 hex (fallback hash when SubtleCrypto is absent) ---- */
+async function sha256Hex(str){
+  const text = String(str);
+  try {
+    if(window.crypto && window.crypto.subtle && typeof TextEncoder !== 'undefined'){
+      const buf = await window.crypto.subtle.digest('SHA-256', new TextEncoder().encode(text));
+      return Array.from(new Uint8Array(buf)).map(b => b.toString(16).padStart(2, '0')).join('');
+    }
+  } catch(e){}
+  return fallbackHashHex(text);
+}
+function fallbackHashHex(str){
+  let h1 = 0x811c9dc5, h2 = 0x9e3779b9, h3 = 0x85ebca6b, h4 = 0xc2b2ae35;
+  for(let i = 0; i < str.length; i++){
+    const c = str.charCodeAt(i);
+    h1 = Math.imul(h1 ^ c, 0x01000193) >>> 0;
+    h2 = Math.imul(h2 ^ c, 0x85ebca6b) >>> 0;
+    h3 = Math.imul(h3 ^ (c + i), 0xc2b2ae35) >>> 0;
+    h4 = Math.imul(h4 ^ (c * (i + 7)), 0x27d4eb2f) >>> 0;
+  }
+  const hex = [h1, h2, h3, h4].map(h => (h >>> 0).toString(16).padStart(8, '0')).join('');
+  return 'f' + hex;
+}
+
+/* ---- local sync bookkeeping (per family room) ---- */
+function newBook(){ return { items: {}, fps: {}, tombstones: {}, metaUpdatedAt: 0, metaFp: null }; }
+function loadBook(hash){
+  const key = SYNC_BOOK_PREFIX + hash;
+  let b = null;
+  try { const raw = localStorage.getItem(key); if(raw) b = JSON.parse(raw); } catch(e){ b = null; }
+  if(!b || typeof b !== 'object') b = newBook();
+  b.items = (b.items && typeof b.items === 'object') ? b.items : {};
+  b.fps = (b.fps && typeof b.fps === 'object') ? b.fps : {};
+  b.tombstones = (b.tombstones && typeof b.tombstones === 'object') ? b.tombstones : {};
+  b.metaUpdatedAt = Number(b.metaUpdatedAt) || 0;
+  if(typeof b.metaFp !== 'string') b.metaFp = null;
+  sync.book = b; sync.bookKey = key;
+}
+function persistBook(){
+  if(!sync.book || !sync.bookKey) return;
+  try { localStorage.setItem(sync.bookKey, JSON.stringify(sync.book)); } catch(e){}
+}
+function currentItems(){
+  const out = {};
+  for(const r of state.records){ if(r && r.id) out['log:' + r.id] = r; }
+  for(const e of state.events){ if(e && e.id) out['ev:' + e.id] = e; }
+  for(const m of state.memos){ if(m && m.id && m.createdAt != null) out['memo:' + m.id] = m; }
+  return out;
+}
+function itemFp(o){ try { return JSON.stringify(o); } catch(e){ return 'x' + Math.random(); } }
+function currentMetaFp(){ return JSON.stringify({ feedIntervalMin: state.feedIntervalMin, breast: state.active.breast || null, sleep: state.active.sleep || null }); }
+function splitItemKey(key){ const i = key.indexOf(':'); return [key.slice(0, i), key.slice(i + 1)]; }
+function getLocalItem(key){
+  const p = splitItemKey(key);
+  if(p[0] === 'log') return state.records.find(r => r.id === p[1]) || null;
+  if(p[0] === 'ev') return state.events.find(e => e.id === p[1]) || null;
+  if(p[0] === 'memo') return state.memos.find(m => m.id === p[1]) || null;
+  return null;
+}
+function hasLocalItem(key){ return !!getLocalItem(key); }
+function adoptLocalItem(key, item){
+  const parts = splitItemKey(key); const id = parts[1];
+  if(!item || typeof item !== 'object') return false;
+  if(parts[0] === 'log'){
+    const copy = Object.assign({}, item, { id: id });
+    if(typeof copy.ts !== 'number' || !copy.type) return false;
+    const idx = state.records.findIndex(r => r.id === id);
+    if(idx >= 0) state.records[idx] = copy; else state.records.push(copy);
+    return true;
+  }
+  if(parts[0] === 'ev'){
+    const copy = Object.assign({}, item, { id: id });
+    if(typeof copy.text !== 'string') return false;
+    const idx = state.events.findIndex(e => e.id === id);
+    if(idx >= 0) state.events[idx] = copy; else state.events.push(copy);
+    return true;
+  }
+  if(parts[0] === 'memo'){
+    const copy = Object.assign({}, item, { id: id });
+    if(typeof copy.text !== 'string') return false;
+    const idx = state.memos.findIndex(m => m.id === id);
+    if(idx >= 0) state.memos[idx] = copy; else state.memos.push(copy);
+    return true;
+  }
+  return false;
+}
+function removeLocalItem(key){
+  const parts = splitItemKey(key); const id = parts[1];
+  if(parts[0] === 'log'){ const n = state.records.length; state.records = state.records.filter(r => r.id !== id); return state.records.length !== n; }
+  if(parts[0] === 'ev'){ const n = state.events.length; state.events = state.events.filter(e => e.id !== id); return state.events.length !== n; }
+  if(parts[0] === 'memo'){ const n = state.memos.length; state.memos = state.memos.filter(m => m.id !== id); return state.memos.length !== n; }
+  return false;
+}
+function cleanForCloud(obj){
+  if(Array.isArray(obj)) return obj.map(x => (x === undefined ? null : (x && typeof x === 'object' ? cleanForCloud(x) : x)));
+  const out = {};
+  for(const k in obj){
+    let v = obj[k];
+    if(v === undefined) continue;
+    if(typeof v === 'number' && !isFinite(v)) v = null;
+    if(v === null || typeof v !== 'object'){ out[k] = v; continue; }
+    out[k] = cleanForCloud(v);
+  }
+  return out;
+}
+function stripCloudMeta(data){
+  const copy = Object.assign({}, data);
+  delete copy.deleted; delete copy.updatedAt; delete copy.serverUpdatedAt;
+  return copy;
+}
+
+/* called by save() after every local mutation */
+function syncLocalChanged(){
+  if(!sync.active || !sync.book || sync.applyingRemote) return;
+  const now = Date.now();
+  const b = sync.book;
+  let changed = false;
+  const items = currentItems();
+  for(const key in items){
+    const fp = itemFp(items[key]);
+    if(b.fps[key] !== fp){
+      b.fps[key] = fp;
+      b.items[key] = now;
+      delete b.tombstones[key];
+      sync.dirty[key] = now;
+      changed = true;
+    }
+  }
+  for(const key in b.fps){
+    if(!(key in items)){
+      delete b.fps[key];
+      delete b.items[key];
+      b.tombstones[key] = now;
+      sync.dirty[key] = 'del';
+      changed = true;
+    }
+  }
+  const mfp = currentMetaFp();
+  if(b.metaFp !== mfp){
+    b.metaFp = mfp;
+    b.metaUpdatedAt = now;
+    sync.dirtyMeta = true;
+    changed = true;
+  }
+  if(changed){ persistBook(); schedulePush(); }
+}
+
+/* ---- Firebase SDK (compat, CDN) loaded only when a config exists ---- */
+function ensureFirebaseSdk(){
+  if(window.firebase && window.firebase.initializeApp && window.firebase.firestore) return Promise.resolve(window.firebase);
+  if(sync.sdkPromise) return sync.sdkPromise;
+  const urls = [
+    'https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js',
+    'https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js'
+  ];
+  const load = src => new Promise((res, rej) => {
+    const sc = document.createElement('script');
+    sc.src = src; sc.async = true;
+    sc.onload = () => res();
+    sc.onerror = () => rej(new Error('Firebase SDK load failed'));
+    document.head.appendChild(sc);
+  });
+  sync.sdkPromise = urls.reduce((p, u) => p.then(() => load(u)), Promise.resolve())
+    .then(() => {
+      if(!(window.firebase && window.firebase.initializeApp && window.firebase.firestore)) throw new Error('Firebase SDK unavailable');
+      return window.firebase;
+    })
+    .catch(err => { sync.sdkPromise = null; throw err; });
+  return sync.sdkPromise;
+}
+function cloudServerTs(fb){
+  try { return fb && fb.firestore && fb.firestore.FieldValue && fb.firestore.FieldValue.serverTimestamp ? fb.firestore.FieldValue.serverTimestamp() : null; }
+  catch(e){ return null; }
+}
+
+/* ---- connect / disconnect ---- */
+function startSync(){
+  stopSync();
+  const cfg = effectiveFirebaseConfig();
+  const room = effectiveRoomCode();
+  if(!cfg || !room){ setSyncStatus('off'); return; }
+  const gen = ++sync.gen;
+  sync.starting = true;
+  setSyncStatus('connecting');
+  (async function(){
+    try {
+      const fb = await ensureFirebaseSdk();
+      if(gen !== sync.gen) return;
+      const hash = await sha256Hex('iseo-dashboard|' + room);
+      if(gen !== sync.gen) return;
+      const appName = 'iseo-sync';
+      try { const oldApp = fb.app(appName); if(oldApp && oldApp.delete) await oldApp.delete(); } catch(e){}
+      let app;
+      try { app = fb.initializeApp(cfg, appName); } catch(e){ app = fb.app(appName); }
+      const db = app.firestore();
+      if(gen !== sync.gen) return;
+      sync.fb = fb; sync.db = db; sync.appName = appName; sync.hash = hash; sync.roomCode = room;
+      sync.unsubs = []; sync.dirty = {}; sync.dirtyMeta = false;
+      sync.lastError = ''; sync.lastNotice = ''; sync.lastSyncAt = 0;
+      loadBook(hash);
+      const now = Date.now();
+      const items = currentItems();
+      let bookChanged = false;
+      for(const key in items){
+        if(!sync.book.fps[key]){
+          sync.book.fps[key] = itemFp(items[key]);
+          sync.book.items[key] = now;
+          delete sync.book.tombstones[key];
+          sync.dirty[key] = now;
+          bookChanged = true;
+        }
+      }
+      if(sync.book.metaFp == null){ sync.book.metaFp = currentMetaFp(); bookChanged = true; }
+      if(bookChanged) persistBook();
+      sync.active = true; sync.starting = false;
+      attachSyncListeners(gen);
+      if(sync.connectTimer) clearTimeout(sync.connectTimer);
+      sync.connectTimer = setTimeout(() => {
+        if(gen === sync.gen && sync.status === 'connecting'){
+          sync.lastError = '연결 시간 초과 · 네트워크와 Firebase 설정을 확인해 주세요';
+          setSyncStatus('offline');
+        }
+      }, 12000);
+      if(Object.keys(sync.dirty).length) schedulePush(60);
+    } catch(err){
+      if(gen !== sync.gen) return;
+      sync.starting = false; sync.active = false;
+      sync.lastError = (err && (err.message || err.code)) || String(err);
+      setSyncStatus('offline');
+      toast('실시간 연동을 시작하지 못했어요 · Firebase 설정을 확인해 주세요', { icon: '🟠' });
+    }
+  })();
+}
+function stopSync(){
+  sync.gen++;
+  for(const u of sync.unsubs){ try { if(typeof u === 'function') u(); } catch(e){} }
+  sync.unsubs = [];
+  sync.active = false; sync.starting = false; sync.db = null; sync.fb = null;
+  sync.dirty = {}; sync.dirtyMeta = false;
+  if(sync.pushTimer){ clearTimeout(sync.pushTimer); sync.pushTimer = null; }
+  if(sync.connectTimer){ clearTimeout(sync.connectTimer); sync.connectTimer = null; }
+  setSyncStatus('off');
+}
+function attachSyncListeners(gen){
+  const base = sync.db.collection('families').doc(sync.hash);
+  for(const pair of SYNC_COLLS){
+    const coll = pair[0], prefix = pair[1];
+    try {
+      const unsub = base.collection(coll).onSnapshot(
+        snap => { if(gen === sync.gen) handleItemsSnapshot(prefix, coll, snap, gen); },
+        err => { if(gen === sync.gen) handleSyncError(err, coll); }
+      );
+      if(typeof unsub === 'function') sync.unsubs.push(unsub);
+    } catch(err){ handleSyncError(err, coll); }
+  }
+  try {
+    const unsubMeta = base.collection('meta').doc('state').onSnapshot(
+      snap => { if(gen === sync.gen) handleMetaSnapshot(snap, gen); },
+      err => { if(gen === sync.gen) handleSyncError(err, 'meta'); }
+    );
+    if(typeof unsubMeta === 'function') sync.unsubs.push(unsubMeta);
+  } catch(err){ handleSyncError(err, 'meta'); }
+}
+
+/* ---- snapshot handlers ---- */
+function applySnapshotStatus(snap, now){
+  if(!snap || !snap.metadata) return;
+  if(snap.metadata.fromCache){
+    if(navigator && navigator.onLine === false) setSyncStatus('offline');
+    return;
+  }
+  sync.lastSyncAt = now;
+  if(sync.status !== 'online') setSyncStatus('online');
+}
+function handleItemsSnapshot(prefix, coll, snap, gen){
+  if(!sync.active || !sync.book) return;
+  const b = sync.book;
+  const now = Date.now();
+  let mutated = false;
+  const seen = {};
+  const docs = (snap && snap.docs) ? snap.docs : [];
+  for(const doc of docs){
+    let data = null;
+    try { data = doc.data ? doc.data() : null; } catch(e){ data = null; }
+    if(!data) continue;
+    const id = data.id ? String(data.id) : String(doc.id);
+    if(prefix === 'memo' && data.createdAt == null) continue;
+    const key = prefix + ':' + id;
+    seen[key] = true;
+    const updatedAt = Number(data.updatedAt) || 0;
+    const tomb = Number(b.tombstones[key]) || 0;
+    if(data.deleted){
+      if(updatedAt > tomb){
+        b.tombstones[key] = updatedAt;
+        delete b.items[key]; delete b.fps[key];
+        if(removeLocalItem(key)) mutated = true;
+      } else if(updatedAt < tomb){
+        sync.dirty[key] = 'del'; schedulePush();
+      }
+      continue;
+    }
+    const item = stripCloudMeta(data);
+    const localHas = hasLocalItem(key);
+    const localU = Number(b.items[key]) || 0;
+    if(!localHas){
+      if(updatedAt > tomb){
+        if(adoptLocalItem(key, item)){
+          b.items[key] = updatedAt; b.fps[key] = itemFp(getLocalItem(key));
+          mutated = true;
+        }
+      } else if(tomb > updatedAt){
+        sync.dirty[key] = 'del'; schedulePush();
+      }
+    } else if(updatedAt > localU){
+      if(adoptLocalItem(key, item)){
+        b.items[key] = updatedAt; b.fps[key] = itemFp(getLocalItem(key));
+        mutated = true;
+      }
+    } else if(updatedAt < localU){
+      sync.dirty[key] = localU; schedulePush();
+    }
+  }
+  const items = currentItems();
+  for(const key in items){
+    if(key.indexOf(prefix + ':') !== 0) continue;
+    if(seen[key]) continue;
+    if(Number(b.tombstones[key]) > 0) continue;
+    if(!b.items[key]){ b.items[key] = now; b.fps[key] = itemFp(items[key]); }
+    sync.dirty[key] = b.items[key];
+    schedulePush();
+  }
+  applySnapshotStatus(snap, now);
+  persistBook();
+  if(mutated){ saveRaw(); renderAll(); }
+}
+function normalizeActiveBreast(o){
+  if(!o || typeof o !== 'object') return null;
+  const side = (o.runSide === 'left' || o.runSide === 'right' || o.runSide === 'any') ? o.runSide : null;
+  return {
+    startTs: Number(o.startTs) || Date.now(),
+    leftSec: Number(o.leftSec) || 0,
+    rightSec: Number(o.rightSec) || 0,
+    anySec: Number(o.anySec) || 0,
+    runSide: side,
+    runStartTs: (side && Number(o.runStartTs)) ? Number(o.runStartTs) : null
+  };
+}
+function normalizeActiveSleep(o){
+  if(!o || typeof o !== 'object' || !Number(o.startTs)) return null;
+  return { startTs: Number(o.startTs) };
+}
+function handleMetaSnapshot(snap, gen){
+  if(!sync.active || !sync.book) return;
+  const b = sync.book;
+  const now = Date.now();
+  const data = (snap && snap.exists) ? snap.data() : null;
+  const remoteU = data ? (Number(data.updatedAt) || 0) : 0;
+  if(data && remoteU > (Number(b.metaUpdatedAt) || 0)){
+    state.feedIntervalMin = clamp(Math.round((Number(data.feedIntervalMin) || 180) / 30) * 30, 120, 240);
+    state.active.breast = normalizeActiveBreast(data.activeBreast);
+    state.active.sleep = normalizeActiveSleep(data.activeSleep);
+    b.metaUpdatedAt = remoteU;
+    b.metaFp = currentMetaFp();
+    persistBook(); saveRaw(); renderAll();
+  } else if(!data || remoteU < (Number(b.metaUpdatedAt) || 0)){
+    if(!(Number(b.metaUpdatedAt) > 0)) b.metaUpdatedAt = now;
+    b.metaFp = currentMetaFp();
+    sync.dirtyMeta = true; persistBook(); schedulePush();
+  }
+  applySnapshotStatus(snap, now);
+}
+function handleSyncError(err, where){
+  const code = String((err && (err.code || err.message)) || 'error');
+  sync.lastError = code;
+  setSyncStatus('offline');
+  if(sync.lastNotice !== 'err:' + where){
+    sync.lastNotice = 'err:' + where;
+    if(code.indexOf('permission-denied') >= 0 || code.indexOf('PERMISSION_DENIED') >= 0){
+      toast('실시간 연동 권한이 막혀 있어요 · Firestore 보안 규칙을 확인해 주세요', { icon: '🟠', ms: 5200 });
+    } else if(code.indexOf('not-found') >= 0 || code.indexOf('NOT_FOUND') >= 0){
+      toast('Firestore 데이터베이스가 아직 없어요 · Firebase 콘솔에서 Firestore를 만들어 주세요', { icon: '🟠', ms: 5200 });
+    } else {
+      toast('실시간 연동에 문제가 생겼어요 · 연결을 다시 확인할게요', { icon: '🟠', ms: 4200 });
+    }
+  }
+}
+
+/* ---- push local changes ---- */
+function schedulePush(delay){
+  if(!sync.active) return;
+  if(sync.pushTimer) clearTimeout(sync.pushTimer);
+  sync.pushTimer = setTimeout(() => { sync.pushTimer = null; flushPush(); }, delay == null ? 380 : delay);
+}
+async function flushPush(){
+  if(!sync.active || !sync.db || !sync.book) return;
+  const keys = Object.keys(sync.dirty);
+  const metaDirty = sync.dirtyMeta;
+  if(!keys.length && !metaDirty) return;
+  if(sync.pushing){ schedulePush(300); return; }
+  const gen = sync.gen;
+  const b = sync.book;
+  const dirtySnapshot = Object.assign({}, sync.dirty);
+  sync.dirty = {}; sync.dirtyMeta = false;
+  sync.pushing = true;
+  const base = sync.db.collection('families').doc(sync.hash);
+  const fb = sync.fb;
+  const jobs = [];
+  for(const key of keys){
+    const parts = splitItemKey(key); const prefix = parts[0], id = parts[1];
+    const coll = prefix === 'log' ? 'logs' : prefix === 'ev' ? 'events' : 'memos';
+    const mark = dirtySnapshot[key];
+    const local = (mark === 'del') ? null : getLocalItem(key);
+    let payload;
+    if(!local){
+      payload = { id: id, deleted: true, updatedAt: Number(b.tombstones[key]) || Date.now() };
+    } else {
+      payload = cleanForCloud(Object.assign({}, local, { id: id }));
+      payload.updatedAt = Number(b.items[key]) || Date.now();
+    }
+    const srv = cloudServerTs(fb);
+    if(srv != null) payload.serverUpdatedAt = srv;
+    jobs.push(base.collection(coll).doc(id).set(payload));
+  }
+  if(metaDirty){
+    const payload = {
+      feedIntervalMin: state.feedIntervalMin,
+      activeBreast: state.active.breast ? cleanForCloud(state.active.breast) : null,
+      activeSleep: state.active.sleep ? cleanForCloud(state.active.sleep) : null,
+      updatedAt: Number(b.metaUpdatedAt) || Date.now()
+    };
+    const srv = cloudServerTs(fb);
+    if(srv != null) payload.serverUpdatedAt = srv;
+    jobs.push(base.collection('meta').doc('state').set(payload));
+  }
+  try {
+    if(jobs.length){
+      const res = await Promise.race([
+        Promise.all(jobs).then(() => 'ok'),
+        new Promise(resolve => setTimeout(() => resolve('timeout'), 12000))
+      ]);
+      if(gen !== sync.gen) return;
+      if(res === 'ok') sync.lastSyncAt = Date.now();
+    }
+  } catch(err){
+    if(gen !== sync.gen) return;
+    for(const key of keys){ if(!sync.dirty[key]) sync.dirty[key] = dirtySnapshot[key]; }
+    if(metaDirty) sync.dirtyMeta = true;
+    handleSyncError(err, 'write');
+  } finally {
+    sync.pushing = false;
+  }
+  if(gen === sync.gen && sync.active && (Object.keys(sync.dirty).length || sync.dirtyMeta)) schedulePush(1500);
+}
+
+/* ---- manual actions ---- */
+function syncManualNow(){
+  if(!sync.active){ toast('먼저 가족 코드와 Firebase 설정으로 연결해 주세요', { icon: '☁️' }); return; }
+  const b = sync.book;
+  if(b){
+    const items = currentItems();
+    for(const key in items){
+      if(!b.fps[key]){ b.fps[key] = itemFp(items[key]); b.items[key] = Date.now(); sync.dirty[key] = b.items[key]; }
+    }
+    persistBook();
+  }
+  schedulePush(10);
+  const box = document.getElementById('syncStatusBox'); if(box) box.innerHTML = syncStatusHtml();
+  toast('동기화를 확인하고 있어요', { icon: '🔄', ms: 1800 });
+}
+function uploadAllLocal(){
+  if(!sync.active || !sync.book){ toast('먼저 연동을 연결해 주세요', { icon: '☁️' }); return; }
+  const b = sync.book; const now = Date.now();
+  const items = currentItems();
+  for(const key in items){
+    delete b.tombstones[key];
+    b.items[key] = now; b.fps[key] = itemFp(items[key]); sync.dirty[key] = now;
+  }
+  b.metaUpdatedAt = now; b.metaFp = currentMetaFp(); sync.dirtyMeta = true;
+  persistBook();
+  schedulePush(10);
+  toast('이 기기의 기록 ' + Object.keys(items).length + '개를 클라우드로 올리는 중이에요', { icon: '⬆️' });
+}
+function syncUploadLocalConfirm(){
+  if(!sync.active){ toast('먼저 연동을 연결해 주세요', { icon: '☁️' }); return; }
+  openConfirm({
+    title: '로컬 기록을 클라우드로 올릴까요?',
+    body: '이 기기의 기록·일정·메모·수유텀을 클라우드로 올려요. 같은 기록을 다른 기기에서 고친 게 있으면 이 기기 기록으로 덮어써요.',
+    okText: '올리기',
+    onOk(){ uploadAllLocal(); }
+  });
+}
+function syncDisconnectConfirm(){
+  openConfirm({
+    title: '실시간 연동을 끊을까요?',
+    body: '이 기기에서 클라우드 연동만 끊어요. 이 기기에 저장된 기록은 그대로 남고, 클라우드 기록도 지워지지 않아요.',
+    okText: '연결 해제', danger: true,
+    onOk(){
+      writeSyncSettings({});
+      stopSync();
+      toast('실시간 연동을 끊었어요 · 이제 이 기기에만 저장돼요', { icon: '☁️' });
+    }
+  });
+}
+function onSyncConnectClick(){
+  const roomEl = document.getElementById('syncRoom'), cfgEl = document.getElementById('syncConfig');
+  const room = normalizeRoomCode(roomEl ? roomEl.value : '');
+  if(room.length < 4){ toast('가족 코드는 4자 이상으로 정해 주세요', { icon: '☁️' }); if(roomEl) roomEl.focus(); return; }
+  const cfgRaw = String(cfgEl ? cfgEl.value : '').trim();
+  let cfg = null;
+  if(cfgRaw){
+    const parsed = parseFirebaseConfigText(cfgRaw);
+    if(!parsed.ok){ toast(parsed.error, { icon: '⚠️' }); if(cfgEl) cfgEl.focus(); return; }
+    cfg = parsed.config;
+  } else {
+    cfg = normalizeConfigObject(DEFAULT_FIREBASE_CONFIG);
+    if(!cfg){ toast('Firebase 설정값(firebaseConfig)을 붙여넣어 주세요', { icon: '⚠️' }); if(cfgEl) cfgEl.focus(); return; }
+  }
+  writeSyncSettings({ roomCode: room, config: cfg, savedAt: Date.now() });
+  closeModal();
+  toast('실시간 연동을 시작할게요 · 잠시만 기다려 주세요', { icon: '☁️', ms: 2600 });
+  startSync();
+}
+
+/* ---- status chip + settings modal ---- */
+function syncStatusHtml(){
+  const st = sync.status;
+  const ico = st === 'online' ? '<i class="sync-dot"></i>' : st === 'offline' ? '🟠' : '☁️';
+  const title = st === 'online' ? '실시간 동기화 중' : st === 'connecting' ? '연결 중…' : st === 'offline' ? '오프라인 · 재연결 대기 중' : '이 기기에만 저장 중';
+  const subParts = [];
+  if((st === 'online' || st === 'offline') && sync.roomCode) subParts.push('가족 방 코드 · ' + esc(sync.roomCode));
+  if(sync.lastSyncAt) subParts.push('마지막 동기화 ' + fmtTimeKo(sync.lastSyncAt));
+  if(st === 'offline' && sync.lastError) subParts.push('오류 · ' + esc(String(sync.lastError).slice(0, 80)));
+  const sub = subParts.length
+    ? '<span class="s-sub">' + subParts.join(' · ') + '</span>'
+    : '<span class="s-sub">가족 코드와 Firebase 설정을 넣으면 다른 기기와 실시간으로 이어져요</span>';
+  return '<span class="s-ico">' + ico + '</span><span><b>' + esc(title) + '</b>' + sub + '</span>';
+}
+function setSyncStatus(st){
+  sync.status = st;
+  const btn = document.getElementById('syncBtn'), ico = document.getElementById('syncIco'), txt = document.getElementById('syncTxt');
+  if(btn){
+    btn.classList.toggle('live', st === 'online');
+    btn.classList.toggle('warn', st === 'offline');
+    btn.classList.toggle('busy', st === 'connecting');
+    if(ico){
+      if(st === 'online') ico.innerHTML = '<i class="sync-dot"></i>';
+      else if(st === 'offline') ico.textContent = '🟠';
+      else ico.textContent = '☁️';
+    }
+    if(txt) txt.textContent = st === 'online' ? '실시간 동기화' : st === 'connecting' ? '연결 중…' : st === 'offline' ? '오프라인 (재연결 대기)' : '이 기기만';
+    btn.title = st === 'online' ? '가족 기기와 실시간 동기화 중 · 탭해서 설정'
+      : st === 'connecting' ? '실시간 연동에 연결하는 중'
+      : st === 'offline' ? '오프라인 · 재연결을 기다리는 중 · 탭해서 설정'
+      : '이 기기에만 저장 중 · 탭해서 실시간 연동 설정';
+    btn.setAttribute('aria-label', '실시간 동기화 설정 · ' + (st === 'online' ? '실시간 동기화 중' : st === 'connecting' ? '연결 중' : st === 'offline' ? '오프라인' : '이 기기만'));
+  }
+  if(st === 'online'){
+    sync.lastNotice = '';
+    if(sync.connectTimer){ clearTimeout(sync.connectTimer); sync.connectTimer = null; }
+  }
+  const box = document.getElementById('syncStatusBox');
+  if(box) box.innerHTML = syncStatusHtml();
+}
+function openSyncModal(){
+  const s = loadSyncSettings();
+  const curRoom = String(s.roomCode || '');
+  const defaultCfg = normalizeConfigObject(DEFAULT_FIREBASE_CONFIG);
+  const hasSavedCfg = !!normalizeConfigObject(s.config);
+  const cfgText = hasSavedCfg ? JSON.stringify(s.config, null, 2) : '';
+  const cfgPlaceholder = defaultCfg ? '기본 설정값 사용 중 (바꿀 때만 붙여넣기)' : '{ "apiKey": "...", "authDomain": "...", "projectId": "...", "appId": "..." }';
+  const active = !!(effectiveFirebaseConfig() && effectiveRoomCode());
+  openModal(
+    '<div class="modal-head"><h2>☁️ 실시간 연동</h2><button class="x" data-close type="button" aria-label="닫기">✕</button></div>' +
+    '<div class="sync-status-box" id="syncStatusBox">' + syncStatusHtml() + '</div>' +
+    '<div class="stack" style="margin-top:.9rem">' +
+      '<div class="field"><label for="syncRoom">가족 방 코드</label>' +
+        '<input id="syncRoom" type="text" maxlength="40" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="예) iseo-2027" value="' + esc(curRoom) + '">' +
+      '</div>' +
+      '<p class="hint">가족끼리만 아는 <b>비밀 코드</b>예요. 같은 코드를 넣은 기기끼리 기록이 1초 안에 서로 이어져요. 코드는 SHA-256 해시로 바꿔 방 이름으로 쓰기 때문에 코드가 그대로 드러나지 않아요.</p>' +
+      '<div class="field sync-config"><label for="syncConfig">Firebase 설정 (firebaseConfig)</label>' +
+        '<textarea id="syncConfig" rows="7" spellcheck="false" placeholder="' + esc(cfgPlaceholder) + '">' + esc(cfgText) + '</textarea>' +
+      '</div>' +
+      '<p class="hint">Firebase 콘솔 → 프로젝트 설정 → 내 앱 → SDK 설정의 <b>firebaseConfig</b> 를 복사해 그대로 붙여넣으면 돼요. <b>{ apiKey: "..." }</b> 같은 JS 형식도, JSON 형식도 모두 인식해요.</p>' +
+      '<div class="note-box">📷 <b>아기 사진은 동기화하지 않아요.</b> 무료 용량과 속도를 아끼기 위해 사진은 이 기기에만 저장돼요. 수유·유축·기저귀·수면·온습도 기록, 진행 중인 타이머, 일정, 메모, 수유텀은 모두 기기 사이에서 실시간으로 이어져요.</div>' +
+    '</div>' +
+    '<div class="modal-actions" style="flex-wrap:wrap">' +
+      '<button class="btn ghost" data-close type="button">닫기</button>' +
+      (active ? '<button class="btn" id="syncNow" type="button">🔄 지금 동기화</button><button class="btn" id="syncUpload" type="button">⬆️ 로컬 기록 올리기</button><button class="btn danger" id="syncDisconnect" type="button">연결 해제</button>' : '') +
+      '<button class="btn primary" id="syncConnect" type="button">☁️ 연결하고 동기화</button>' +
+    '</div>',
+    { onMount(el){
+      el.querySelector('#syncConnect').addEventListener('click', onSyncConnectClick);
+      const nowBtn = el.querySelector('#syncNow'); if(nowBtn) nowBtn.addEventListener('click', syncManualNow);
+      const upBtn = el.querySelector('#syncUpload'); if(upBtn) upBtn.addEventListener('click', syncUploadLocalConfirm);
+      const disBtn = el.querySelector('#syncDisconnect'); if(disBtn) disBtn.addEventListener('click', syncDisconnectConfirm);
+    } }
+  );
+}
+function initSync(){
+  window.addEventListener('online', () => {
+    if(sync.active && sync.status !== 'online'){ setSyncStatus('connecting'); schedulePush(120); }
+  });
+  window.addEventListener('offline', () => { if(sync.active) setSyncStatus('offline'); });
+  if(effectiveFirebaseConfig() && effectiveRoomCode()) startSync();
+  else setSyncStatus('off');
+}
+
+/* ============================================================
+   feeding alarm — gentle music-box chime (screen-on device)
+   ============================================================ */
+const feedAlarm = { enabled: false, armedAt: 0, target: null, armed: false };
+let feedAudioCtx = null;
+function loadAlarmPref(){
+  try { const j = JSON.parse(localStorage.getItem(ALARM_STORAGE_KEY) || '{}'); return !!(j && j.enabled); } catch(e){ return false; }
+}
+function saveAlarmPref(){ try { localStorage.setItem(ALARM_STORAGE_KEY, JSON.stringify({ enabled: feedAlarm.enabled })); } catch(e){} }
+function ensureFeedAudio(){
+  try {
+    const AC = window.AudioContext || window.webkitAudioContext;
+    if(!AC) return null;
+    if(!feedAudioCtx) feedAudioCtx = new AC();
+    if(feedAudioCtx.state === 'suspended' && feedAudioCtx.resume) feedAudioCtx.resume();
+    return feedAudioCtx;
+  } catch(e){ return null; }
+}
+function playMilkChime(short){
+  const ctx = ensureFeedAudio();
+  if(!ctx) return false;
+  try {
+    const t0 = ctx.currentTime + 0.03;
+    const master = ctx.createGain();
+    master.gain.value = short ? 0.13 : 0.17;
+    let tail = master;
+    if(ctx.createBiquadFilter){
+      const lp = ctx.createBiquadFilter();
+      lp.type = 'lowpass'; lp.frequency.value = 3200; lp.Q.value = 0.4;
+      master.connect(lp); tail = lp;
+    }
+    tail.connect(ctx.destination);
+    // 딩-동-딩 : 부드러운 오르골 (A5 → E5 → A5)
+    const notes = short ? [[880, 0, 1.5], [659.25, 0.2, 1.7]] : [[880, 0, 2.2], [659.25, 0.45, 2.4], [880, 0.95, 2.6]];
+    const partials = [[1, 1, 1], [2, 0.2, 0.72], [3, 0.055, 0.5]];
+    for(const n of notes){
+      for(const p of partials){
+        const osc = ctx.createOscillator();
+        const gn = ctx.createGain();
+        osc.type = 'sine';
+        osc.frequency.value = n[0] * p[0];
+        const at = t0 + n[1];
+        const dur = n[2] * p[2];
+        gn.gain.setValueAtTime(0.0001, at);
+        gn.gain.exponentialRampToValueAtTime(p[1], at + 0.035);
+        gn.gain.exponentialRampToValueAtTime(0.0001, at + dur);
+        osc.connect(gn); gn.connect(master);
+        osc.start(at); osc.stop(at + dur + 0.06);
+      }
+    }
+    return true;
+  } catch(e){ return false; }
+}
+function updateAlarmBtn(){
+  const btn = document.getElementById('alarmBtn');
+  if(!btn) return;
+  btn.classList.toggle('on', feedAlarm.enabled);
+  btn.setAttribute('aria-pressed', feedAlarm.enabled ? 'true' : 'false');
+  btn.setAttribute('aria-label', feedAlarm.enabled ? '수유 알림음 끄기' : '수유 알림음 켜기');
+  btn.textContent = feedAlarm.enabled ? '🔔 알림' : '🔕 끔';
+  btn.title = feedAlarm.enabled ? '다음 수유 시각에 부드러운 알림음이 울려요 · 탭하면 끔' : '탭하면 다음 수유 시각에 부드러운 알림음으로 알려 드려요';
+}
+function toggleAlarm(){
+  feedAlarm.enabled = !feedAlarm.enabled;
+  saveAlarmPref();
+  if(feedAlarm.enabled){
+    feedAlarm.armedAt = Date.now();
+    feedAlarm.target = null; feedAlarm.armed = false;
+    playMilkChime(true);
+    toast('수유 알림 켜짐 · 화면이 켜져 있을 때 부드러운 소리로 알려 드려요', { icon: '🔔', ms: 3200 });
+    try {
+      if('Notification' in window && Notification.permission === 'default' && Notification.requestPermission){
+        const pr = Notification.requestPermission();
+        if(pr && pr.catch) pr.catch(() => {});
+      }
+    } catch(e){}
+  } else {
+    toast('수유 알림을 껐어요', { icon: '🔕', ms: 2000 });
+  }
+  updateAlarmBtn();
+}
+function lastFeedTargetTs(){
+  const last = getLastFeedRecord();
+  if(!last) return null;
+  return last.ts + state.feedIntervalMin * 60000;
+}
+function checkFeedingAlarm(){
+  if(!feedAlarm.enabled){ feedAlarm.target = null; feedAlarm.armed = false; return; }
+  const target = lastFeedTargetTs();
+  if(target == null){ feedAlarm.target = null; feedAlarm.armed = false; return; }
+  const now = Date.now();
+  if(feedAlarm.target !== target){
+    feedAlarm.target = target;
+    feedAlarm.armed = target > now; // 예정 시각이 아직 미래일 때만 울릴 준비
+    return;
+  }
+  if(feedAlarm.armed && now >= target){
+    feedAlarm.armed = false;
+    fireFeedingAlarm(target);
+  }
+}
+function fireFeedingAlarm(target){
+  playMilkChime(false);
+  const card = document.querySelector('.next-card');
+  if(card){
+    card.classList.remove('alarm-ring');
+    void card.offsetWidth;
+    card.classList.add('alarm-ring');
+    setTimeout(() => card.classList.remove('alarm-ring'), 3600);
+  }
+  try {
+    if('Notification' in window && Notification.permission === 'granted'){
+      const n = new Notification('이서 수유 시간이에요 🍼', { body: fmtTimeKo(target) + ' 수유 시간이 됐어요', tag: 'iseo-feed-alarm' });
+      n.onclick = () => { try { window.focus(); n.close(); } catch(e){} };
+    }
+  } catch(e){}
+  toast('수유 시간이 됐어요 · 이서에게 분유를 줄 시간이에요', { icon: '🍼', ms: 6000 });
+}
+function initAlarm(){
+  feedAlarm.enabled = loadAlarmPref();
+  updateAlarmBtn();
+}
+
+/* small debug/test surface (harmless; used by automated checks) */
+try {
+  window.IseoSyncDebug = {
+    parseFirebaseConfigText: parseFirebaseConfigText,
+    jsObjectToJson: jsObjectToJson,
+    stripJsComments: stripJsComments,
+    normalizeConfigObject: normalizeConfigObject,
+    normalizeRoomCode: normalizeRoomCode,
+    sha256Hex: sha256Hex,
+    fallbackHashHex: fallbackHashHex,
+    cleanForCloud: cleanForCloud,
+    stripCloudMeta: stripCloudMeta,
+    getSync: function(){ return sync; },
+    getAlarm: function(){ return feedAlarm; },
+    startSync: startSync,
+    stopSync: stopSync,
+    flushPush: flushPush,
+    syncLocalChanged: syncLocalChanged,
+    handleItemsSnapshot: handleItemsSnapshot,
+    handleMetaSnapshot: handleMetaSnapshot,
+    checkFeedingAlarm: checkFeedingAlarm,
+    loadBook: loadBook
+  };
+} catch(e){}
 
 /* ---------------- toast ---------------- */
 function toast(msg, opts){
@@ -2453,12 +3369,15 @@ function tick(){
     lastSec = sec;
     renderNextCard();
     renderDockStates();
+    checkFeedingAlarm();
     if(modalOpen) updateBreastDialog();
   }
 }
 
 /* ---------------- wiring + init ---------------- */
 function wire(){
+  $('#syncBtn').addEventListener('click', openSyncModal);
+  $('#alarmBtn').addEventListener('click', toggleAlarm);
   $('#themeBtn').addEventListener('click', toggleTheme);
   $('#fsBtn').addEventListener('click', toggleFs);
   document.addEventListener('fullscreenchange', updateFsBtn);
@@ -2552,6 +3471,8 @@ function init(){
   renderWeather();
   wire();
   renderAll();
+  initAlarm();
+  initSync();
   loadPhotos();
   refreshWeather(false);
   tick();
